@@ -1,0 +1,22 @@
+
+# Secrets
+.env
+
+# Frontend
+node_modules/
+.next/
+
+# Backend
+target/
+*.class
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Generated and personal files
+*.log
+.idea/
+.vscode/
+cv_files/
