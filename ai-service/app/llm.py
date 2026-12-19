@@ -18,6 +18,23 @@ log = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
 
 
+def inline_schema(schema: dict) -> dict:
+    """Remplace les références "$ref" par leur définition : certains moteurs (dont d'anciennes versions
+    d'Ollama) gèrent mal "$defs". Les modèles de ce service n'ont pas de références circulaires."""
+    defs = schema.get("$defs", {})
+
+    def resolve(node):
+        if isinstance(node, dict):
+            if "$ref" in node:
+                return resolve(defs[node["$ref"].split("/")[-1]])
+            return {k: resolve(v) for k, v in node.items() if k != "$defs"}
+        if isinstance(node, list):
+            return [resolve(v) for v in node]
+        return node
+
+    return resolve(schema)
+
+
 class LlmError(Exception):
     """Erreur affichable (message en français). status_code : code HTTP renvoyé au backend."""
 
@@ -59,7 +76,7 @@ class OllamaClient:
                 {"role": "user", "content": prompt},
             ],
             "stream": False,
-            "format": schema.model_json_schema(by_alias=True),
+            "format": inline_schema(schema.model_json_schema(by_alias=True)),
             "options": {"temperature": self.settings.ollama_temperature},
         }
 

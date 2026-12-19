@@ -115,3 +115,14 @@ def test_ollama_unreachable_gives_503():
         body = {"interviewType": "HR", "targetPosition": "Dev", "questionText": "Q ?", "answer": "R"}
         response = client.post("/answers/evaluate", json=body)
     assert response.status_code == 503
+
+
+def test_inline_schema_removes_refs():
+    from app.llm import inline_schema
+    from app.schemas import CvProfile
+
+    flat = inline_schema(CvProfile.model_json_schema(by_alias=True))
+    text = json.dumps(flat)
+    assert "$ref" not in text and "$defs" not in text
+    assert flat["properties"]["experiences"]["items"]["properties"]["company"]["type"] == "string"
+    assert flat["title"] == "CvProfile"
