@@ -1,0 +1,2 @@
+# Transcription vocale (option du cahier des charges). Le modèle Whisper est téléchargé au premier usage.
+faster-whisper==1.2.1
