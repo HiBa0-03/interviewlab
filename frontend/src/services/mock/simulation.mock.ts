@@ -111,8 +111,9 @@ export const mockSimulationService: SimulationService = {
     if (sim.answers.some((a) => a.questionId === questionId)) {
       throw new ApiError(409, "ALREADY_ANSWERED", "Cette question a déjà reçu une réponse.");
     }
-    const content = input.content.trim();
-    if (!content) {
+    const skipped = input.skipped === true;
+    const content = skipped ? "" : input.content.trim();
+    if (!content && !skipped) {
       throw new ApiError(400, "VALIDATION_ERROR", "Les données envoyées sont invalides.", {
         content: "Votre réponse est vide.",
       });

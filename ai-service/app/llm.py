@@ -68,7 +68,7 @@ class OllamaClient:
         except (httpx.HTTPError, ValueError):
             return {"reachable": False, "model": self.settings.ollama_model, "modelAvailable": False}
 
-    async def generate(self, system: str, prompt: str, schema: type[T]) -> T:
+    async def generate(self, system: str, prompt: str, schema: type[T], temperature: float | None = None) -> T:
         payload = {
             "model": self.settings.ollama_model,
             "messages": [
@@ -77,7 +77,10 @@ class OllamaClient:
             ],
             "stream": False,
             "format": inline_schema(schema.model_json_schema(by_alias=True)),
-            "options": {"temperature": self.settings.ollama_temperature},
+            "keep_alive": self.settings.ollama_keep_alive,
+            "options": {
+                "temperature": self.settings.ollama_temperature if temperature is None else temperature,
+            },
         }
 
         last_error = "réponse invalide"

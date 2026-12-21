@@ -1,8 +1,15 @@
 """Fabrique un petit PDF texte valide pour les tests."""
 
 
+def _escape(line: str) -> str:
+    return line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+
 def make_pdf(text: str) -> bytes:
-    stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode("latin-1")
+    """PDF d'une page ; chaque ligne de `text` devient une ligne du PDF (caractères ASCII conseillés)."""
+    lines = text.split("\n")
+    body = " T* ".join(f"({_escape(line)}) Tj" for line in lines)
+    stream = f"BT /F1 10 Tf 12 TL 50 780 Td {body} ET".encode("latin-1")
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",

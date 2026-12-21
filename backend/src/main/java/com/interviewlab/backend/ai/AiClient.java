@@ -54,6 +54,28 @@ public class AiClient {
                 .body(CvProfile.class));
     }
 
+    /** Étape rapide (sans LLM) : texte du PDF + profil structuré par règles + rubriques à compléter. */
+    public CvAnalysis extractCv(byte[] pdf, String filename) {
+        MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+        form.add("file", namedResource(pdf, filename));
+        return call("la lecture du CV", () -> restClient.post()
+                .uri("/cv/extract")
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(form)
+                .retrieve()
+                .body(CvAnalysis.class));
+    }
+
+    /** Étape LLM, seulement pour les rubriques que les règles n'ont pas su structurer. */
+    public CvAnalysis structureCv(StructureCvRequest request) {
+        return call("la structuration du CV", () -> restClient.post()
+                .uri("/cv/structure")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(CvAnalysis.class));
+    }
+
     public GenerateQuestionsResponse generateQuestions(GenerateQuestionsRequest request) {
         return call("la génération des questions", () -> restClient.post()
                 .uri("/questions/generate")
@@ -106,7 +128,8 @@ public class AiClient {
         } catch (RestClientResponseException e) {
             log.warn("Erreur du Service IA pendant {} : HTTP {} {}", action, e.getStatusCode().value(),
                     e.getResponseBodyAsString());
-            throw new AiServiceException(extractDetail(e, "Le Service IA a échoué pendant " + action + "."), e);
+            throw new AiServiceException(extractDetail(e, "Le Service IA a échoué pendant " + action + "."),
+                    e.getStatusCode().value(), e);
         } catch (RestClientException e) {
             log.warn("Réponse inattendue du Service IA pendant {} : {}", action, e.getMessage());
             throw new AiServiceException("Le Service IA a renvoyé une réponse invalide pendant " + action + ".", e);

@@ -18,31 +18,42 @@ def fake_content(payload: dict) -> dict:
     title = (payload.get("format") or {}).get("title", "")
     prompt = payload["messages"][-1]["content"]
 
-    if title == "CvProfile":
+    if title in ("CvProfile", "LlmCvSections"):
         return {
             "skills": ["Java", "Spring Boot", "PostgreSQL", "React"],
             "experiences": [{"title": "Stagiaire développeur", "company": "ACME", "period": "2025",
-                             "description": "Développement d'une API REST."}],
-            "education": [{"degree": "Cycle ingénieur informatique", "institution": "EMSI", "period": "2022-2027"}],
-            "projects": [{"name": "InterviewLab", "description": "Simulation d'entretiens",
-                          "technologies": ["Next.js", "Spring Boot"]}],
+                             "description": "Développement d'une API REST.", "achievements": [],
+                             "technologies": ["Java", "Spring Boot"]}],
+            "education": [{"degree": "Cycle ingénieur informatique", "institution": "EMSI", "period": "2022-2027",
+                           "details": ""}],
+            "projects": [{"name": "InterviewLab", "description": "Simulation d'entretiens", "period": "",
+                          "achievements": [], "technologies": ["Next.js", "Spring Boot"]}],
+            "languages": [],
+            "interests": [],
         }
-    if title == "GenerateQuestionsResponse":
-        match = re.search(r"exactement (\d+) questions", prompt)
-        count = int(match.group(1)) if match else 3
+    if title == "LlmQuestions":
+        slots = [int(n) for n in re.findall(r"Emplacement (\d+) —", prompt)]
         return {"questions": [
-            {"questionText": f"Question de test numéro {i} : présentez votre expérience avec Spring Boot.",
-             "expectedPoints": ["Contexte", "Technologies", "Résultats"]}
-            for i in range(1, count + 1)
+            {"slot": n, "questionText": f"Question de test numéro {n} : décrivez une situation précise de votre parcours.",
+             "expectedPoints": ["Contexte", "Actions", "Résultat"]}
+            for n in slots
         ]}
-    if title == "EvaluateAnswerResponse":
+    if title == "LlmEvaluation":
         answer = prompt.rsplit('"""', 2)[-2] if prompt.count('"""') >= 2 else ""
         score = 8 if len(answer.strip()) > 40 else 3
         return {"relevance": score, "accuracy": score, "completeness": score - 1, "clarity": score,
-                "feedback": "Réponse évaluée par le faux Ollama de test."}
-    if title == "GenerateReportResponse":
-        return {"strengths": ["Bonne structure"], "improvements": ["Donner des exemples chiffrés"],
-                "summary": "Synthèse produite par le faux Ollama de test."}
+                "justification": {"relevance": "ok", "accuracy": "ok", "completeness": "ok", "clarity": "ok"},
+                "coveredPoints": ["Contexte"], "missingPoints": ["Résultat"],
+                "feedback": "Réponse évaluée par le faux Ollama de test.",
+                "improvedAnswer": "Exemple de réponse améliorée.", "advice": "Donnez un exemple chiffré."}
+    if title == "LlmCoaching":
+        return {"missingPoints": ["Contexte", "Résultat"], "improvedAnswer": "Exemple de réponse.",
+                "advice": "Préparez un exemple."}
+    if title == "LlmReport":
+        return {"summary": "Synthèse produite par le faux Ollama de test.", "strengths": ["Bonne structure (Question 1)"],
+                "improvements": ["Donner des exemples chiffrés", "Mieux conclure"],
+                "technicalAssessment": "", "behavioralAssessment": "Comportement adapté.",
+                "communicationAssessment": "Communication claire.", "recommendations": ["Préparer des exemples"]}
     return {}
 
 

@@ -13,6 +13,10 @@ public record CvResponse(
         CvStatus status,
         CvProfile profile,
         String errorMessage,
-        Instant uploadedAt
+        Instant uploadedAt,
+        /** Étape en cours pendant l'analyse : QUEUED, EXTRACTING_TEXT, STRUCTURING, SAVING. */
+        String analysisStep,
+        /** Méthode utilisée : TEXT, TEXT_AI, OCR, OCR_AI, CACHE (null pour un CV analysé en V1). */
+        String extractionMethod
 ) {
 }

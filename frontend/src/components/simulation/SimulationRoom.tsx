@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Headphones, LoaderCircle, Mic, Play, RotateCcw, TriangleAlert, Volume2 } from "lucide-react";
-import { AnswerPanel } from "./AnswerPanel";
+import { AnswerPanel, clearAnswerDraft } from "./AnswerPanel";
 import { AvatarStage } from "./AvatarStage";
 import { ConversationPanel, RoomHeader, buildConversation } from "./RoomBits";
 import { Button } from "@/components/ui/Button";
@@ -15,8 +15,8 @@ import { DemoBanner } from "@/components/layout/DemoBanner";
 import { useAppConfig } from "@/hooks/useAppConfig";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { usePolling } from "@/hooks/usePolling";
-import { getErrorMessage } from "@/lib/api/errors";
-import { INTERVIEW_TYPE_LABELS } from "@/lib/format";
+import { ApiError, getErrorMessage } from "@/lib/api/errors";
+import { interviewTypePhrase } from "@/lib/format";
 import { simulationService, speechService } from "@/services";
 import type { SpeechHandle } from "@/services/contracts";
 import type { AnswerMode, AvatarState } from "@/types";
@@ -46,6 +46,7 @@ export function SimulationRoom({ simulationId }: { simulationId: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [answersLog, setAnswersLog] = useState<Record<string, { content: string; mode: AnswerMode }>>({});
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [quitOpen, setQuitOpen] = useState(false);
   const [quitting, setQuitting] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -107,15 +108,47 @@ export function SimulationRoom({ simulationId }: { simulationId: string }) {
     }
   };
 
-  const handleSubmit = async (content: string, mode: AnswerMode) => {
+  // Petit message de confirmation entre deux questions.
+  useEffect(() => {
+    if (!savedNotice) return;
+    const id = window.setTimeout(() => setSavedNotice(null), 3500);
+    return () => window.clearTimeout(id);
+  }, [savedNotice]);
+
+  const handleSubmit = async (content: string, mode: AnswerMode, skipped = false) => {
     if (!currentQuestion) return;
+    const question = currentQuestion;
     setActionError(null);
     setSubmitting(true);
     try {
-      await simulationService.submitAnswer(simulationId, currentQuestion.id, { mode, content });
-      setAnswersLog((log) => ({ ...log, [currentQuestion.id]: { content, mode } }));
-      const updated = await simulationService.get(simulationId);
-      setData(() => updated);
+      let result: Awaited<ReturnType<typeof simulationService.submitAnswer>> | null = null;
+      try {
+        result = await simulationService.submitAnswer(simulationId, question.id, { mode, content, skipped });
+      } catch (e) {
+        // Déjà enregistrée (double clic, réseau lent) : ce n'est pas une erreur pour le candidat.
+        if (!(e instanceof ApiError && e.code === "ALREADY_ANSWERED")) throw e;
+      }
+      clearAnswerDraft(question.id);
+      setAnswersLog((log) => ({ ...log, [question.id]: { content: skipped ? "(question passée)" : content, mode } }));
+      // Mise à jour locale immédiate : l'entretien avance même si le rechargement ci-dessous échoue.
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              status: result?.status ?? current.status,
+              questions: current.questions.map((q) =>
+                q.id === question.id ? { ...q, answered: true, answerContent: content, answerMode: mode, skipped } : q,
+              ),
+            }
+          : current,
+      );
+      setSavedNotice(skipped ? `Question ${question.orderNumber} passée.` : `Réponse ${question.orderNumber} enregistrée.`);
+      try {
+        const updated = await simulationService.get(simulationId);
+        setData(() => updated);
+      } catch {
+        // l'état local suffit ; le polling ou un rechargement resynchronisera
+      }
     } catch (e) {
       setActionError(getErrorMessage(e));
     } finally {
@@ -180,7 +213,24 @@ export function SimulationRoom({ simulationId }: { simulationId: string }) {
   if (status === "EVALUATING") {
     return (
       <StatusScreen icon={<LoaderCircle className="size-8 animate-spin" />} title="Évaluation de vos réponses">
-        Votre rapport est en cours de préparation. Vous serez redirigé(e) automatiquement.
+        {(() => {
+          const total = sim?.questions.length ?? 0;
+          const done = Math.min(sim?.evaluatedCount ?? 0, total);
+          if (total === 0 || sim?.evaluatedCount == null) {
+            return "Votre rapport est en cours de préparation. Vous serez redirigé(e) automatiquement.";
+          }
+          return (
+            <>
+              <span className="block">
+                {done < total ? `Réponses évaluées : ${done} sur ${total}.` : "Toutes les réponses sont évaluées : rédaction du rapport de synthèse…"}
+              </span>
+              <span className="mx-auto mt-3 block h-2 w-full max-w-xs overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={total + 1} aria-valuenow={done}>
+                <span className="block h-full rounded-full bg-gradient-to-r from-night-400 to-violet-500 transition-all" style={{ width: `${(done / (total + 1)) * 100}%` }} />
+              </span>
+              <span className="mt-3 block text-xs text-slate-500">L&apos;IA fonctionne en local : comptez environ une à deux minutes. Vous serez redirigé(e) automatiquement.</span>
+            </>
+          );
+        })()}
       </StatusScreen>
     );
   }
@@ -240,7 +290,7 @@ export function SimulationRoom({ simulationId }: { simulationId: string }) {
             </Link>
             <h1 className="font-display text-3xl font-bold text-white">{status === "IN_PROGRESS" ? "Reprendre l'entretien" : "Prêt(e) à commencer ?"}</h1>
             <p className="mt-2 text-slate-400">
-              {sim.targetPosition} · Entretien {INTERVIEW_TYPE_LABELS[sim.interviewType].toLowerCase()} · {total} questions
+              {sim.targetPosition} · {interviewTypePhrase(sim.interviewType)} · {total} questions
             </p>
             <ul className="mt-6 space-y-3 text-sm text-slate-300">
               <li className="flex items-start gap-3">
@@ -273,7 +323,14 @@ export function SimulationRoom({ simulationId }: { simulationId: string }) {
   }
 
   // ---------- Salle d'entretien ----------
-  const conversation = currentQuestion ? buildConversation(sim.questions, currentQuestion.orderNumber, answersLog) : [];
+  // Réponses déjà enregistrées côté serveur (reprise après rechargement) + réponses de cette session.
+  const knownAnswers = { ...answersLog };
+  for (const q of sim.questions) {
+    if (q.answered && !knownAnswers[q.id] && q.answerContent !== undefined) {
+      knownAnswers[q.id] = { content: q.skipped ? "(question passée)" : q.answerContent, mode: q.answerMode ?? "TEXT" };
+    }
+  }
+  const conversation = currentQuestion ? buildConversation(sim.questions, currentQuestion.orderNumber, knownAnswers) : [];
 
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
@@ -302,10 +359,16 @@ export function SimulationRoom({ simulationId }: { simulationId: string }) {
           </AvatarStage>
 
           {actionError && <Alert tone="danger">{actionError}</Alert>}
+          {savedNotice && !actionError && (
+            <Alert tone="success" className="animate-fade-up">
+              {savedNotice}
+            </Alert>
+          )}
 
           {currentQuestion && (
             <AnswerPanel
               key={currentQuestion.id}
+              questionId={currentQuestion.id}
               maxLength={config.maxAnswerLength}
               maxSeconds={config.maxAudioSeconds}
               speaking={speaking}
@@ -315,7 +378,8 @@ export function SimulationRoom({ simulationId }: { simulationId: string }) {
                 setSpeaking(false);
               }}
               onTranscribe={speechService.transcribe}
-              onSubmit={handleSubmit}
+              onSubmit={(content, mode) => handleSubmit(content, mode)}
+              onSkipQuestion={() => handleSubmit("", "TEXT", true)}
             />
           )}
         </div>

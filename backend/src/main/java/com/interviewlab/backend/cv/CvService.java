@@ -15,7 +15,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -60,10 +63,20 @@ public class CvService {
     @Transactional
     public CvResponse upload(UUID userId, MultipartFile file) {
         byte[] content = validatePdf(file);
+        String hash = sha256(content);
         User user = userRepository.getReferenceById(userId);
         String storagePath = storage.save(userId, content);
         try {
-            Cv cv = cvRepository.saveAndFlush(new Cv(user, cleanFilename(file.getOriginalFilename()), storagePath));
+            Cv cv = new Cv(user, cleanFilename(file.getOriginalFilename()), storagePath);
+            cv.setContentHash(hash);
+            // Même fichier déjà analysé (avec la version actuelle de l'analyse) : on réutilise le profil, sans retraitement.
+            List<Cv> identical = cvRepository.findByUserIdAndContentHashAndStatus(userId, hash, CvStatus.READY);
+            Cv previous = identical.stream().filter(c -> c.getExtractionMethod() != null).findFirst().orElse(null);
+            if (previous != null) {
+                cv.markReady(previous.getProfile(), "CACHE");
+                return toResponse(cvRepository.saveAndFlush(cv));
+            }
+            cv = cvRepository.saveAndFlush(cv);
             UUID cvId = cv.getId();
             dispatcher.dispatch(() -> analysisWorker.analyze(cvId));
             return toResponse(cv);
@@ -73,12 +86,16 @@ public class CvService {
         }
     }
 
+    /**
+     * Relance l'analyse : après un échec, ou pour réanalyser un CV prêt avec l'analyse V2
+     * (rubriques plus complètes : langues, centres d'intérêt, missions et technologies par expérience).
+     */
     @Transactional
     public CvResponse retry(UUID userId, UUID cvId) {
         Cv cv = findOwned(userId, cvId);
-        if (cv.getStatus() != CvStatus.FAILED) {
+        if (cv.getStatus() == CvStatus.ANALYZING) {
             throw new ApiException(HttpStatus.CONFLICT, "INVALID_STATE",
-                    "Seul un CV dont l'analyse a échoué peut être réanalysé.");
+                    "L'analyse de ce CV est déjà en cours.");
         }
         cv.startAnalysis();
         dispatcher.dispatch(() -> analysisWorker.analyze(cvId));
@@ -126,6 +143,14 @@ public class CvService {
         return content;
     }
 
+    static String sha256(byte[] content) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private static ApiException invalidFile(String message) {
         return new ApiException(HttpStatus.BAD_REQUEST, "INVALID_FILE", message);
     }
@@ -140,8 +165,13 @@ public class CvService {
     }
 
     CvResponse toResponse(Cv cv) {
-        CvProfile profile = cv.getStatus() == CvStatus.READY ? json.read(cv.getProfile(), CvProfile.class) : null;
+        CvProfile profile = null;
+        if (cv.getStatus() == CvStatus.READY) {
+            CvProfile stored = json.read(cv.getProfile(), CvProfile.class);
+            profile = stored == null ? null : stored.normalized();
+        }
         return new CvResponse(cv.getId(), cv.getOriginalFilename(), cv.getStatus(), profile,
-                cv.getErrorMessage(), cv.getUploadedAt());
+                cv.getErrorMessage(), cv.getUploadedAt(),
+                cv.getStatus() == CvStatus.ANALYZING ? cv.getAnalysisStep() : null, cv.getExtractionMethod());
     }
 }

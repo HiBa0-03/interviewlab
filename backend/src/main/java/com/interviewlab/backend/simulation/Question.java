@@ -30,6 +30,14 @@ public class Question {
     @Column(name = "expected_points", nullable = false)
     private String expectedPoints;
 
+    /** HR (RH / comportementale) ou TECHNICAL. Null pour les questions créées avant la V2. */
+    @Column(name = "category", length = 20)
+    private String category;
+
+    /** Éléments du CV sur lesquels la question s'appuie (contexte donné à l'évaluateur). */
+    @Column(name = "focus", columnDefinition = "text")
+    private String focus;
+
     protected Question() {
     }
 
@@ -38,6 +46,13 @@ public class Question {
         this.orderNumber = (short) orderNumber;
         this.questionText = questionText;
         this.expectedPoints = expectedPointsJson;
+    }
+
+    public Question(Simulation simulation, int orderNumber, String questionText, String expectedPointsJson,
+                    String category, String focus) {
+        this(simulation, orderNumber, questionText, expectedPointsJson);
+        this.category = category;
+        this.focus = focus;
     }
 
     public UUID getId() {
@@ -58,5 +73,13 @@ public class Question {
 
     public String getExpectedPoints() {
         return expectedPoints;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public String getFocus() {
+        return focus;
     }
 }

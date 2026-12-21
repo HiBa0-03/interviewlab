@@ -3,15 +3,16 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback } from "react";
-import { ArrowLeft, Lightbulb, ThumbsUp } from "lucide-react";
-import { CriteriaBars, EvaluationItem } from "@/components/report/ReportBits";
+import { ArrowLeft, History, Lightbulb, ListChecks, ThumbsUp } from "lucide-react";
+import { AssessmentCards, CriteriaBars, EvaluationItem, HistoryComparison } from "@/components/report/ReportBits";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, SectionCard } from "@/components/ui/Card";
 import { Alert, EmptyState, Skeleton } from "@/components/ui/Feedback";
 import { ScoreRing } from "@/components/ui/Visuals";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { getErrorMessage } from "@/lib/api/errors";
-import { INTERVIEW_TYPE_LABELS, formatDateTime } from "@/lib/format";
+import { formatDateTime, interviewTypePhrase } from "@/lib/format";
 import { simulationService } from "@/services";
 import { FileX2 } from "lucide-react";
 
@@ -63,7 +64,7 @@ export default function ReportPage() {
       <div className="mb-6">
         <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">Rapport d&apos;évaluation</h1>
         <p className="mt-1 text-slate-400">
-          {simulation.targetPosition} · Entretien {INTERVIEW_TYPE_LABELS[simulation.interviewType].toLowerCase()} · {formatDateTime(report.generatedAt)}
+          {simulation.targetPosition} · {interviewTypePhrase(simulation.interviewType)} · {formatDateTime(report.generatedAt)}
         </p>
       </div>
 
@@ -72,6 +73,12 @@ export default function ReportPage() {
           <div className="text-center">
             <p className="mb-3 text-sm font-medium text-slate-300">Score global</p>
             <ScoreRing value={report.globalScore} label="Score global" />
+            {report.level && (
+              <p className="mt-3">
+                <Badge tone="violet">Niveau indicatif : {report.level}</Badge>
+              </p>
+            )}
+            <p className="mt-2 text-xs text-slate-500">Moyenne des notes des {report.evaluations.length} questions (chacune = moyenne des 4 critères).</p>
           </div>
           <CriteriaBars scores={report.criteriaScores} />
         </Card>
@@ -79,6 +86,11 @@ export default function ReportPage() {
         <div className="space-y-5">
           <SectionCard title="Synthèse">
             <p className="text-sm leading-relaxed text-slate-300">{report.summary}</p>
+            {(report.skippedQuestions ?? 0) > 0 && (
+              <p className="mt-2 text-xs text-amber-300/90">
+                {report.skippedQuestions} question{(report.skippedQuestions ?? 0) > 1 ? "s" : ""} passée{(report.skippedQuestions ?? 0) > 1 ? "s" : ""} (notée{(report.skippedQuestions ?? 0) > 1 ? "s" : ""} 0).
+              </p>
+            )}
           </SectionCard>
           <div className="grid gap-5 sm:grid-cols-2">
             <SectionCard title="Points forts" icon={<ThumbsUp className="size-4.5" />}>
@@ -99,6 +111,20 @@ export default function ReportPage() {
         </div>
       </div>
 
+      <div className="mt-5">
+        <AssessmentCards report={report} />
+      </div>
+
+      {report.recommendations && report.recommendations.length > 0 && (
+        <SectionCard title="Recommandations pour votre prochaine simulation" icon={<ListChecks className="size-4.5" />} className="mt-5">
+          <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-300 marker:text-violet-300">
+            {report.recommendations.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ol>
+        </SectionCard>
+      )}
+
       <Alert tone="info" className="mt-5" title="Une évaluation indicative">
         Ce rapport est produit par une IA. Il vous aide à progresser mais ne constitue pas une mesure absolue de vos compétences et ne remplace pas l&apos;avis d&apos;un recruteur.
       </Alert>
@@ -109,6 +135,12 @@ export default function ReportPage() {
           <EvaluationItem key={evaluation.questionId} evaluation={evaluation} />
         ))}
       </div>
+
+      {report.history && (
+        <SectionCard title="Votre progression" icon={<History className="size-4.5" />} className="mt-8">
+          <HistoryComparison report={report} />
+        </SectionCard>
+      )}
     </>
   );
 }

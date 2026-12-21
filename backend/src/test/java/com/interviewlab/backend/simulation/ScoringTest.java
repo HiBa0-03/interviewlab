@@ -27,4 +27,13 @@ class ScoringTest {
         assertThat(Scoring.average(List.of())).isEqualByComparingTo(BigDecimal.ZERO);
         assertThat(Scoring.average(List.of(7, 8))).isEqualByComparingTo("7.5");
     }
+
+    @Test
+    void level_followsIndicativeThresholds() {
+        assertThat(Scoring.level(new BigDecimal("1.0"))).isEqualTo("Insuffisant");
+        assertThat(Scoring.level(new BigDecimal("4.9"))).isEqualTo("À renforcer");
+        assertThat(Scoring.level(new BigDecimal("6.0"))).isEqualTo("Correct");
+        assertThat(Scoring.level(new BigDecimal("7.5"))).isEqualTo("Bon");
+        assertThat(Scoring.level(new BigDecimal("9.0"))).isEqualTo("Très bon");
+    }
 }

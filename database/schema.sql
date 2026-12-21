@@ -82,3 +82,14 @@ CREATE TABLE reports (
 CREATE INDEX idx_cvs_user_id ON cvs (user_id);
 CREATE INDEX idx_simulations_user_created ON simulations (user_id, created_at DESC);
 CREATE INDEX idx_simulations_status_updated ON simulations (status, updated_at);
+-- ---------------------------------------------------------------- V2 (ajouts idempotents)
+-- Également appliqués automatiquement par le backend au démarrage (backend/src/main/resources/db/upgrade-v2.sql)
+ALTER TABLE cvs ADD COLUMN IF NOT EXISTS content_hash VARCHAR(64);
+ALTER TABLE cvs ADD COLUMN IF NOT EXISTS analysis_step VARCHAR(30);
+ALTER TABLE cvs ADD COLUMN IF NOT EXISTS extraction_method VARCHAR(30);
+CREATE INDEX IF NOT EXISTS idx_cvs_user_hash ON cvs (user_id, content_hash);
+ALTER TABLE questions ADD COLUMN IF NOT EXISTS category VARCHAR(20);
+ALTER TABLE questions ADD COLUMN IF NOT EXISTS focus TEXT;
+ALTER TABLE answers ADD COLUMN IF NOT EXISTS skipped BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS details JSONB;
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS details JSONB;

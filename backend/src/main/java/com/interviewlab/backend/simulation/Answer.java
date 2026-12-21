@@ -28,13 +28,22 @@ public class Answer {
     @Column(name = "answered_at", nullable = false, updatable = false)
     private Instant answeredAt;
 
+    /** Question passée volontairement par le candidat. */
+    @Column(name = "skipped", nullable = false)
+    private boolean skipped;
+
     protected Answer() {
     }
 
     public Answer(Question question, AnswerMode mode, String content) {
+        this(question, mode, content, false);
+    }
+
+    public Answer(Question question, AnswerMode mode, String content, boolean skipped) {
         this.question = question;
         this.mode = mode;
         this.content = content;
+        this.skipped = skipped;
     }
 
     @PrePersist
@@ -58,6 +67,10 @@ public class Answer {
 
     public String getContent() {
         return content;
+    }
+
+    public boolean isSkipped() {
+        return skipped;
     }
 
     public Instant getAnsweredAt() {

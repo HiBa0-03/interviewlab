@@ -1,0 +1,5 @@
+# OCR (optionnel) : utilisé UNIQUEMENT pour les CV PDF sans texte (scannés / exportés en image).
+# Nécessite aussi le paquet système tesseract-ocr (installé par le Dockerfile).
+pymupdf==1.26.7
+pytesseract==0.3.13
+pillow==12.1.0

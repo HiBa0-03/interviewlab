@@ -15,4 +15,7 @@ public interface CvRepository extends JpaRepository<Cv, UUID> {
     List<Cv> findByStatus(CvStatus status);
 
     List<Cv> findByUserId(UUID userId);
+
+    /** CV identiques (même empreinte SHA-256) déjà importés par cet utilisateur. */
+    List<Cv> findByUserIdAndContentHashAndStatus(UUID userId, String contentHash, CvStatus status);
 }

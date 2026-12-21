@@ -118,7 +118,38 @@ class SimulationServiceTest {
 
         assertThat(result.nextOrderNumber()).isEqualTo(2);
         assertThat(result.status()).isEqualTo(SimulationStatus.IN_PROGRESS);
-        verifyNoInteractions(dispatcher);
+        // V2 : la réponse est évaluée en arrière-plan pendant que le candidat continue.
+        verify(dispatcher, times(1)).dispatch(any());
+        verify(answerRepository).saveAndFlush(any(Answer.class));
+    }
+
+    @Test
+    void answer_emptyContentIsRejectedUnlessSkipped() {
+        Simulation sim = simulationWithQuestions(SimulationStatus.IN_PROGRESS, 2);
+        UUID questionId = sim.getQuestions().get(0).getId();
+
+        assertThatThrownBy(() -> service.submitAnswer(userId, sim.getId(), questionId,
+                new AnswerRequest(AnswerMode.TEXT, "   ")))
+                .isInstanceOf(ApiException.class)
+                .satisfies(e -> assertThat(((ApiException) e).getFieldErrors()).containsKey("content"));
+        verify(answerRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void skippedQuestionIsSavedAsSkippedWithEmptyContent() {
+        Simulation sim = simulationWithQuestions(SimulationStatus.IN_PROGRESS, 2);
+        Question first = sim.getQuestions().get(0);
+        when(answerRepository.findBySimulationId(sim.getId()))
+                .thenReturn(List.of(new Answer(first, AnswerMode.TEXT, "", true)));
+
+        AnswerResultResponse result = service.submitAnswer(userId, sim.getId(), first.getId(),
+                new AnswerRequest(AnswerMode.TEXT, null, true));
+
+        assertThat(result.nextOrderNumber()).isEqualTo(2);
+        org.mockito.ArgumentCaptor<Answer> saved = org.mockito.ArgumentCaptor.forClass(Answer.class);
+        verify(answerRepository).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().isSkipped()).isTrue();
+        assertThat(saved.getValue().getContent()).isEmpty();
     }
 
     @Test

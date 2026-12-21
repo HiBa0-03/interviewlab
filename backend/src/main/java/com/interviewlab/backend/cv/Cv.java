@@ -42,6 +42,18 @@ public class Cv {
     @Column(name = "uploaded_at", nullable = false, updatable = false)
     private Instant uploadedAt;
 
+    /** SHA-256 du PDF : un CV identique déjà analysé n'est pas retraité. */
+    @Column(name = "content_hash", length = 64)
+    private String contentHash;
+
+    /** Étape en cours pendant l'analyse (affichée comme progression). */
+    @Column(name = "analysis_step", length = 30)
+    private String analysisStep;
+
+    /** Méthode d'extraction utilisée (TEXT, TEXT_AI, OCR, OCR_AI, CACHE). */
+    @Column(name = "extraction_method", length = 30)
+    private String extractionMethod;
+
     protected Cv() {
     }
 
@@ -50,6 +62,7 @@ public class Cv {
         this.originalFilename = originalFilename;
         this.storagePath = storagePath;
         this.status = CvStatus.ANALYZING;
+        this.analysisStep = CvAnalysisStep.QUEUED.name();
     }
 
     @PrePersist
@@ -62,17 +75,35 @@ public class Cv {
     public void startAnalysis() {
         this.status = CvStatus.ANALYZING;
         this.errorMessage = null;
+        this.analysisStep = CvAnalysisStep.QUEUED.name();
+    }
+
+    public void setContentHash(String contentHash) {
+        this.contentHash = contentHash;
+    }
+
+    public void setAnalysisStep(CvAnalysisStep step) {
+        this.analysisStep = step == null ? null : step.name();
     }
 
     public void markReady(String profileJson) {
+        markReady(profileJson, null);
+    }
+
+    public void markReady(String profileJson, String method) {
         this.status = CvStatus.READY;
         this.profile = profileJson;
         this.errorMessage = null;
+        this.analysisStep = null;
+        if (method != null) {
+            this.extractionMethod = truncate(method, 30);
+        }
     }
 
     public void markFailed(String message) {
         this.status = CvStatus.FAILED;
         this.errorMessage = truncate(message, 500);
+        this.analysisStep = null;
     }
 
     static String truncate(String value, int max) {
@@ -108,6 +139,18 @@ public class Cv {
 
     public String getErrorMessage() {
         return errorMessage;
+    }
+
+    public String getContentHash() {
+        return contentHash;
+    }
+
+    public String getAnalysisStep() {
+        return analysisStep;
+    }
+
+    public String getExtractionMethod() {
+        return extractionMethod;
     }
 
     public Instant getUploadedAt() {

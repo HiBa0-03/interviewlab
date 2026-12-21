@@ -26,10 +26,15 @@ async function request(path: string, options: FetchOptions = {}): Promise<Respon
     } catch {
       // corps vide ou non JSON : on garde les valeurs par défaut
     }
+    // Pas de corps JSON : le relais ou le serveur n'a pas pu répondre (arrêt, délai dépassé...).
+    const fallback =
+      response.status >= 500
+        ? "Le serveur n'a pas pu traiter la demande (service momentanément indisponible ou délai dépassé). Réessayez dans un instant."
+        : `Erreur ${response.status}`;
     throw new ApiError(
       response.status,
       payload.code ?? "UNKNOWN_ERROR",
-      payload.message ?? `Erreur ${response.status}`,
+      payload.message ?? fallback,
       payload.fieldErrors ?? {},
     );
   }

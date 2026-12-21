@@ -37,6 +37,11 @@ export const CRITERIA_LABELS = {
   clarity: "Clarté et structuration",
 } as const;
 
+/** « Entretien RH », « Entretien technique », « Entretien mixte » (le sigle RH reste en majuscules). */
+export function interviewTypePhrase(type: InterviewType): string {
+  return `Entretien ${type === "HR" ? "RH" : INTERVIEW_TYPE_LABELS[type].toLowerCase()}`;
+}
+
 export function formatDate(iso: string): string {
   return new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(iso));
 }

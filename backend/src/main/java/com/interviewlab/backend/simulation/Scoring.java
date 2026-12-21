@@ -29,6 +29,16 @@ public final class Scoring {
         return round(sum / values.size());
     }
 
+    /** Niveau indicatif associé à une note sur 10 (mêmes seuils que le Service IA). */
+    public static String level(BigDecimal score) {
+        double v = score == null ? 0 : score.doubleValue();
+        if (v < 2.5) return "Insuffisant";
+        if (v < 5) return "À renforcer";
+        if (v < 6.5) return "Correct";
+        if (v < 8) return "Bon";
+        return "Très bon";
+    }
+
     public static BigDecimal round(double value) {
         return BigDecimal.valueOf(value).setScale(1, RoundingMode.HALF_UP);
     }

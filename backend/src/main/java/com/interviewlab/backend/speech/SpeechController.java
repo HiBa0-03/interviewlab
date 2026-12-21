@@ -49,8 +49,17 @@ public class SpeechController {
             String filename = audio.getOriginalFilename() == null ? "answer.webm" : audio.getOriginalFilename();
             return new TranscriptionResponse(aiClient.transcribe(audio.getBytes(), filename));
         } catch (AiServiceException e) {
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "SPEECH_UNAVAILABLE",
-                    e.getMessage() + " Vous pouvez répondre par écrit.");
+            throw toApiException(e);
         }
+    }
+
+    /** Distingue un enregistrement illisible (à refaire) d'un moteur de transcription indisponible. */
+    static ApiException toApiException(AiServiceException e) {
+        return switch (e.getUpstreamStatus()) {
+            case 400, 422 -> new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "AUDIO_UNREADABLE", e.getMessage());
+            case 413 -> new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE", e.getMessage());
+            default -> new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "SPEECH_UNAVAILABLE",
+                    e.getMessage() + " Vous pouvez réessayer ou répondre par écrit.");
+        };
     }
 }

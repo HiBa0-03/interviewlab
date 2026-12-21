@@ -1,6 +1,8 @@
 package com.interviewlab.backend.simulation;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -40,6 +42,11 @@ public class Evaluation {
     @Column(name = "evaluated_at", nullable = false, updatable = false)
     private Instant evaluatedAt;
 
+    /** JSON (V2) : justifications par critère, éléments présents / oubliés, réponse améliorée, conseil. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "details")
+    private String details;
+
     protected Evaluation() {
     }
 
@@ -52,6 +59,12 @@ public class Evaluation {
         this.scoreClarity = (short) clarity;
         this.scoreGlobal = scoreGlobal;
         this.feedback = feedback;
+    }
+
+    public Evaluation(Answer answer, int relevance, int accuracy, int completeness, int clarity,
+                      BigDecimal scoreGlobal, String feedback, String detailsJson) {
+        this(answer, relevance, accuracy, completeness, clarity, scoreGlobal, feedback);
+        this.details = detailsJson;
     }
 
     @PrePersist
@@ -91,6 +104,10 @@ public class Evaluation {
 
     public String getFeedback() {
         return feedback;
+    }
+
+    public String getDetails() {
+        return details;
     }
 
     public Instant getEvaluatedAt() {

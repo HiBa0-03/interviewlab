@@ -30,12 +30,47 @@ export interface RegisterInput {
   password: string;
 }
 
-export interface CvProfile {
-  skills: string[];
-  experiences: { title: string; company: string; period: string; description: string }[];
-  education: { degree: string; institution: string; period: string }[];
-  projects: { name: string; description: string; technologies: string[] }[];
+// Profil extrait du CV. Les champs ajoutés en V2 sont optionnels : un CV analysé par la V1 reste affichable.
+export interface CvExperience {
+  title: string;
+  company: string;
+  period: string;
+  description: string;
+  achievements?: string[];
+  technologies?: string[];
 }
+
+export interface CvEducation {
+  degree: string;
+  institution: string;
+  period: string;
+  details?: string;
+}
+
+export interface CvProject {
+  name: string;
+  description: string;
+  technologies: string[];
+  period?: string;
+  achievements?: string[];
+}
+
+export interface CvProfile {
+  headline?: string;
+  summary?: string;
+  skills: string[];
+  skillGroups?: { category: string; items: string[] }[];
+  softSkills?: string[];
+  experiences: CvExperience[];
+  education: CvEducation[];
+  projects: CvProject[];
+  languages?: { language: string; level: string }[];
+  interests?: string[];
+  certifications?: string[];
+}
+
+/** Étape en cours pendant l'analyse d'un CV. */
+export type CvAnalysisStep = "QUEUED" | "EXTRACTING_TEXT" | "STRUCTURING" | "SAVING";
 
 export interface Cv {
   id: string;
@@ -44,6 +79,9 @@ export interface Cv {
   profile?: CvProfile;
   errorMessage?: string;
   uploadedAt: string;
+  analysisStep?: CvAnalysisStep;
+  /** TEXT, OCR, TEXT_AI, OCR_AI ou CACHE (CV identique déjà analysé). */
+  extractionMethod?: string;
 }
 
 export interface CriteriaScores {
@@ -70,6 +108,12 @@ export interface QuestionItem {
   orderNumber: number;
   questionText: string;
   answered: boolean;
+  /** Catégorie de la question (RH / comportementale ou technique). */
+  category?: "HR" | "TECHNICAL";
+  /** Réponse déjà enregistrée (permet de reprendre un entretien sans perdre l'historique). */
+  answerContent?: string;
+  answerMode?: AnswerMode;
+  skipped?: boolean;
 }
 
 export interface SimulationDetail extends SimulationSummary {
@@ -77,6 +121,8 @@ export interface SimulationDetail extends SimulationSummary {
   errorMessage?: string;
   startedAt?: string;
   endedAt?: string;
+  /** Réponses déjà évaluées (pendant EVALUATING). */
+  evaluatedCount?: number;
 }
 
 export interface CreateSimulationInput {
@@ -88,6 +134,8 @@ export interface CreateSimulationInput {
 export interface AnswerInput {
   mode: AnswerMode;
   content: string;
+  /** Question passée volontairement par le candidat (notée 0, avec une réponse d'exemple dans le rapport). */
+  skipped?: boolean;
 }
 
 export interface AnswerResult {
@@ -104,6 +152,25 @@ export interface QuestionEvaluation {
   scores: CriteriaScores;
   scoreGlobal: number;
   feedback: string;
+  // Champs V2 (absents des rapports produits par la V1).
+  category?: "HR" | "TECHNICAL";
+  skipped?: boolean;
+  answerQuality?: "ANSWERED" | "NO_ANSWER" | "SKIPPED";
+  expectedPoints?: string[];
+  justification?: Partial<Record<keyof CriteriaScores, string>>;
+  coveredPoints?: string[];
+  missingPoints?: string[];
+  improvedAnswer?: string;
+  advice?: string;
+}
+
+export interface ReportHistoryEntry {
+  simulationId: string;
+  interviewType: InterviewType;
+  targetPosition: string;
+  completedAt: string;
+  globalScore: number;
+  criteriaScores: CriteriaScores;
 }
 
 export interface Report {
@@ -115,6 +182,20 @@ export interface Report {
   summary: string;
   generatedAt: string;
   evaluations: QuestionEvaluation[];
+  // Champs V2 (optionnels).
+  interviewType?: InterviewType;
+  targetPosition?: string;
+  level?: string;
+  technicalScore?: number;
+  behavioralScore?: number;
+  communicationScore?: number;
+  technicalAssessment?: string;
+  behavioralAssessment?: string;
+  communicationAssessment?: string;
+  recommendations?: string[];
+  skippedQuestions?: number;
+  voiceAnswers?: number;
+  history?: ReportHistoryEntry[];
 }
 
 export interface Page<T> {

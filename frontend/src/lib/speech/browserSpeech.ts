@@ -1,4 +1,5 @@
 import type { SpeakableQuestion, SpeechHandle, SpeechHandlers } from "@/services/contracts";
+import { lipSyncBoundary, lipSyncEnd, lipSyncStart } from "./lipSync";
 
 /**
  * Lecture d'une question à voix haute avec la synthèse vocale du navigateur (Web Speech API).
@@ -14,15 +15,21 @@ export function speakWithBrowser(question: SpeakableQuestion, handlers: SpeechHa
   const startFallback = () => {
     if (cancelled || started) return;
     started = true;
+    lipSyncStart(question.text);
     handlers.onStart?.();
     const duration = Math.min(9000, Math.max(2500, question.text.length * 55));
-    timers.push(window.setTimeout(() => !cancelled && handlers.onEnd?.(), duration));
+    timers.push(
+      window.setTimeout(() => {
+        lipSyncEnd();
+        if (!cancelled) handlers.onEnd?.();
+      }, duration),
+    );
   };
 
   const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
   if (!synth || typeof SpeechSynthesisUtterance === "undefined") {
     startFallback();
-    return { cancel: () => { cancelled = true; timers.forEach(window.clearTimeout); } };
+    return { cancel: () => { cancelled = true; lipSyncEnd(); timers.forEach(window.clearTimeout); } };
   }
 
   synth.cancel();
@@ -35,16 +42,24 @@ export function speakWithBrowser(question: SpeakableQuestion, handlers: SpeechHa
   utterance.onstart = () => {
     if (cancelled || started) return;
     started = true;
+    lipSyncStart(question.text);
     handlers.onStart?.();
   };
+  // Début de chaque mot : sert uniquement à synchroniser les lèvres de l'avatar.
+  utterance.onboundary = (event) => {
+    if (!cancelled && event.name !== "sentence") lipSyncBoundary(event.charIndex);
+  };
   utterance.onend = () => {
+    // Un ancien énoncé annulé peut finir après le début du suivant : on ne touche alors à rien.
     if (cancelled) return;
+    lipSyncEnd();
     if (!started) handlers.onStart?.();
     started = true;
     handlers.onEnd?.();
   };
   utterance.onerror = () => {
     if (cancelled) return;
+    lipSyncEnd();
     // Erreur de la voix du navigateur : on retombe sur le minuteur pour ne pas bloquer l'entretien.
     started = false;
     startFallback();
@@ -57,6 +72,7 @@ export function speakWithBrowser(question: SpeakableQuestion, handlers: SpeechHa
   return {
     cancel: () => {
       cancelled = true;
+      lipSyncEnd();
       timers.forEach(window.clearTimeout);
       synth.cancel();
     },

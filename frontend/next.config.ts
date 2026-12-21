@@ -14,6 +14,13 @@ const nextConfig: NextConfig = {
     return [{ source: "/api/:path*", destination: `${backendUrl}/api/:path*` }];
   },
 
+  experimental: {
+    // Le relais /api coupe par défaut les requêtes au bout de 30 s et renvoie alors une erreur 500
+    // ("socket hang up"). Une transcription vocale (premier chargement de Whisper, longue réponse sur CPU)
+    // peut dépasser ce délai : on aligne la limite sur le délai d'attente du backend envers le Service IA (300 s).
+    proxyTimeout: 330_000,
+  },
+
   // Tailwind CSS v4 est branché via le plugin Turbopack (configuration générée par create-next-app).
   turbopack: {
     rules: {

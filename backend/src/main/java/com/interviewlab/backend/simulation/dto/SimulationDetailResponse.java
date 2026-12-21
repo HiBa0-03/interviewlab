@@ -25,6 +25,9 @@ public record SimulationDetailResponse(
         @JsonInclude(JsonInclude.Include.NON_NULL)
         Instant startedAt,
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        Instant endedAt
+        Instant endedAt,
+        /** Nombre de réponses déjà évaluées (uniquement pendant EVALUATING, pour afficher la progression). */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Integer evaluatedCount
 ) {
 }

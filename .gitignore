@@ -21,3 +21,16 @@ __pycache__/
 .vscode/
 cv_files/
 .pytest_cache/
+
+# Environment files
+.env.*
+!.env.example
+
+# Build and test outputs
+dist/
+build/
+coverage/
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+venv/

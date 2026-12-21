@@ -5,7 +5,7 @@ import { Bot, LogOut, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { LogoMark } from "@/components/layout/Logo";
 import { cn } from "@/lib/cn";
-import { INTERVIEW_TYPE_LABELS, formatDuration } from "@/lib/format";
+import { formatDuration, interviewTypePhrase } from "@/lib/format";
 import type { AnswerMode, InterviewType, QuestionItem } from "@/types";
 
 /** Une pastille par question : terminée, en cours ou à venir. */
@@ -55,7 +55,7 @@ export function RoomHeader({
         <LogoMark className="size-8 shrink-0" />
         <div className="min-w-0">
           <p className="truncate font-display text-sm font-semibold text-white">{position}</p>
-          <p className="text-xs text-slate-400">Entretien {INTERVIEW_TYPE_LABELS[type].toLowerCase()}</p>
+          <p className="text-xs text-slate-400">{interviewTypePhrase(type)}</p>
         </div>
       </div>
       <div className="order-last flex w-full flex-col items-center gap-1.5 sm:order-none sm:w-auto sm:flex-1">

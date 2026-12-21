@@ -45,6 +45,11 @@ public class Report {
     @Column(name = "generated_at", nullable = false, updatable = false)
     private Instant generatedAt;
 
+    /** JSON (V2) : bilans technique, comportemental et communication, recommandations, niveau. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "details")
+    private String details;
+
     protected Report() {
     }
 
@@ -56,6 +61,12 @@ public class Report {
         this.strengths = strengthsJson;
         this.improvements = improvementsJson;
         this.summary = summary;
+    }
+
+    public Report(Simulation simulation, BigDecimal globalScore, String criteriaScoresJson,
+                  String strengthsJson, String improvementsJson, String summary, String detailsJson) {
+        this(simulation, globalScore, criteriaScoresJson, strengthsJson, improvementsJson, summary);
+        this.details = detailsJson;
     }
 
     @PrePersist
@@ -91,6 +102,10 @@ public class Report {
 
     public String getSummary() {
         return summary;
+    }
+
+    public String getDetails() {
+        return details;
     }
 
     public Instant getGeneratedAt() {

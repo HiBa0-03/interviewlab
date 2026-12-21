@@ -62,8 +62,8 @@ export interface SpeechHandle {
 export interface SpeechService {
   /** Lit une question à voix haute (synthèse vocale). */
   speakQuestion(question: SpeakableQuestion, handlers: SpeechHandlers): SpeechHandle;
-  /** Transforme un enregistrement audio en texte (reconnaissance vocale). */
-  transcribe(audio: Blob): Promise<string>;
+  /** Transforme un enregistrement audio en texte (reconnaissance vocale). `signal` permet d'annuler. */
+  transcribe(audio: Blob, options?: { signal?: AbortSignal }): Promise<string>;
 }
 
 export interface ConfigService {

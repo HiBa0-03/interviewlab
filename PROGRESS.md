@@ -69,7 +69,7 @@ Sur le PC Windows : `docker compose up -d --build`, attendre le téléchargement
 2. **Transcription vocale non testée de bout en bout** : le modèle Whisper n'a pas pu être téléchargé ici (accès à huggingface.co bloqué).
    L'erreur est bien gérée (« vous pouvez répondre par écrit »). Sur votre PC, le modèle se télécharge au premier usage.
 3. Sans GPU, un LLM local est lent (une à plusieurs minutes par génération) : délai maximal par appel = 300 s (`AI_READ_TIMEOUT`).
-4. L'avatar 3D est celui du nouveau design (modèle procédural Three.js, étiqueté « avatar temporaire, modèle VRM à intégrer »). Il n'a pas été modifié.
+4. L'avatar 3D est l'avatar MetaPerson fourni par l'utilisateur (`frontend/public/avatars/metaperson.glb`), chargé avec le GLTFLoader de three.js : synchronisation labiale, clignements, regard, mouvements de tête, expressions (voir `docs/AMELIORATIONS_V2.md`, section 9).
 5. Le cahier des charges (docs/) ne prévoit qu'un acteur, le Candidat : aucune fonctionnalité « entreprise » n'a été inventée.
 6. `/api/auth/me` répond 401 sur les pages publiques quand on n'est pas connecté : comportement normal (le frontend l'interprète comme « non connecté »).
 

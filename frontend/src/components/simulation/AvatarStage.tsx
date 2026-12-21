@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { Component, type ReactNode } from "react";
-import { Bot, Ear, MessageCircle } from "lucide-react";
+import { Ear, MessageCircle, UserRound } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { AvatarState } from "@/types";
 
@@ -18,7 +18,7 @@ function AvatarFallback({ message }: { message: string }) {
     <div className="absolute inset-0 grid place-items-center bg-[radial-gradient(circle_at_50%_45%,rgba(124,58,237,0.25),transparent_60%)]">
       <div className="text-center text-slate-300">
         <span className="mx-auto mb-3 grid size-20 place-items-center rounded-full bg-gradient-to-br from-night-500/50 to-violet-600/50 ring-1 ring-white/10">
-          <Bot className="size-9" aria-hidden />
+          <UserRound className="size-9" aria-hidden />
         </span>
         <p className="text-sm">{message}</p>
       </div>
@@ -38,7 +38,9 @@ class AvatarErrorBoundary extends Component<{ children: ReactNode }, { failed: b
     return { failed: true };
   }
   render() {
-    if (this.state.failed) return <AvatarFallback message="L'aperçu 3D n'est pas disponible sur cet appareil (WebGL requis)." />;
+    if (this.state.failed) {
+      return <AvatarFallback message="L'avatar 3D n'a pas pu s'afficher (WebGL requis). L'entretien fonctionne normalement : les questions restent lues et affichées." />;
+    }
     return this.props.children;
   }
 }
@@ -70,7 +72,7 @@ export function AvatarStage({ state, className, children }: { state: AvatarState
         </div>
       )}
 
-      <p className="absolute bottom-3 right-4 hidden text-[10px] uppercase tracking-wider text-slate-500 sm:block">Avatar temporaire · modèle VRM à intégrer</p>
+      <p className="absolute bottom-3 right-4 hidden text-[10px] uppercase tracking-wider text-slate-500 sm:block">Recruteur virtuel · avatar MetaPerson</p>
       {children}
     </div>
   );

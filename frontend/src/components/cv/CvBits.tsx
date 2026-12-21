@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState, type DragEvent } from "react";
-import { Briefcase, FileText, FileUp, GraduationCap, LoaderCircle, RotateCcw, Trash2, Wrench } from "lucide-react";
+import { useRef, useState, type DragEvent, type ReactNode } from "react";
+import { Award, Briefcase, CheckCircle2, Circle, FileText, FileUp, GraduationCap, Heart, Languages, LoaderCircle, RotateCcw, Sparkles, Trash2, Wrench } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Feedback";
@@ -78,63 +78,201 @@ export function CvDropzone({ maxSizeMb, uploading, onFile }: { maxSizeMb: number
   );
 }
 
-/** Résumé du profil extrait du CV (compétences, expériences, formations, projets). */
-export function CvProfileView({ profile }: { profile: CvProfile }) {
+const ANALYSIS_STEPS: { key: NonNullable<Cv["analysisStep"]>; label: string }[] = [
+  { key: "QUEUED", label: "En file d'attente" },
+  { key: "EXTRACTING_TEXT", label: "Lecture du PDF et repérage des sections" },
+  { key: "STRUCTURING", label: "Compléments par l'IA locale" },
+  { key: "SAVING", label: "Enregistrement du profil" },
+];
+
+/** Progression de l'analyse (les étapes viennent du backend, l'étape IA n'a lieu que si nécessaire). */
+export function CvAnalysisProgress({ step }: { step?: Cv["analysisStep"] }) {
+  const current = Math.max(0, ANALYSIS_STEPS.findIndex((s) => s.key === (step ?? "QUEUED")));
+  return (
+    <ol className="mt-3 space-y-1.5 text-sm" aria-label="Progression de l'analyse du CV">
+      {ANALYSIS_STEPS.map((s, i) => (
+        <li key={s.key} className={cn("flex items-center gap-2", i < current ? "text-emerald-300" : i === current ? "text-white" : "text-slate-500")}>
+          {i < current ? (
+            <CheckCircle2 className="size-4" aria-hidden />
+          ) : i === current ? (
+            <LoaderCircle className="size-4 animate-spin" aria-hidden />
+          ) : (
+            <Circle className="size-4" aria-hidden />
+          )}
+          {s.label}
+          {i === current && <span className="sr-only">(en cours)</span>}
+        </li>
+      ))}
+      {step === "STRUCTURING" && <li className="pl-6 text-xs text-slate-400">Cette étape peut prendre une à deux minutes sur un ordinateur sans carte graphique.</li>}
+    </ol>
+  );
+}
+
+const METHOD_LABELS: Record<string, string> = {
+  TEXT: "texte du PDF",
+  OCR: "reconnaissance de caractères (PDF scanné)",
+  TEXT_AI: "texte du PDF, complété par l'IA",
+  OCR_AI: "OCR, complété par l'IA",
+  CACHE: "CV identique déjà analysé",
+};
+
+function Section({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-white">
+        {icon} {title}
+      </h4>
+      {children}
+    </section>
+  );
+}
+
+function Chips({ items, tone = "violet" }: { items: string[]; tone?: "violet" | "slate" }) {
+  return (
+    <ul className="flex flex-wrap gap-2">
+      {items.map((item) => (
+        <li
+          key={item}
+          className={cn(
+            "rounded-lg px-2.5 py-1 text-xs font-medium ring-1 ring-inset",
+            tone === "violet" ? "bg-violet-500/10 text-violet-200 ring-violet-400/20" : "bg-white/5 text-slate-300 ring-white/10",
+          )}
+        >
+          {item}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const iconClass = "size-4 text-violet-300";
+
+/** Réalisations différentes de la description (évite d'afficher deux fois la même phrase). */
+function otherThan(items: string[] | undefined, description: string): string[] {
+  const norm = (v: string) => v.trim().replace(/[.\s]+$/, "").toLowerCase();
+  return (items ?? []).filter((a) => norm(a) !== norm(description ?? ""));
+}
+
+/** Profil extrait du CV : toutes les sections reconnues (les sections vides ne sont pas affichées). */
+export function CvProfileView({ profile, method }: { profile: CvProfile; method?: string }) {
+  const groups = profile.skillGroups?.filter((g) => g.items.length > 0) ?? [];
   return (
     <div className="space-y-5 rounded-xl border border-white/10 bg-night-900/50 p-4 sm:p-5">
-      <section>
-        <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-white">
-          <Wrench className="size-4 text-violet-300" aria-hidden /> Compétences
-        </h4>
-        <ul className="flex flex-wrap gap-2">
-          {profile.skills.map((skill) => (
-            <li key={skill} className="rounded-lg bg-violet-500/10 px-2.5 py-1 text-xs font-medium text-violet-200 ring-1 ring-inset ring-violet-400/20">
-              {skill}
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section>
-        <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-white">
-          <Briefcase className="size-4 text-violet-300" aria-hidden /> Expériences
-        </h4>
-        <ul className="space-y-2.5">
-          {profile.experiences.map((exp) => (
-            <li key={exp.title + exp.period} className="text-sm">
-              <p className="font-medium text-slate-100">
-                {exp.title} <span className="font-normal text-slate-400">· {exp.company} · {exp.period}</span>
-              </p>
-              <p className="text-slate-400">{exp.description}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {(profile.headline || profile.summary) && (
+        <section className="text-sm">
+          {profile.headline && <p className="font-medium text-white">{profile.headline}</p>}
+          {profile.summary && <p className="mt-1 text-slate-400">{profile.summary}</p>}
+        </section>
+      )}
+      {(groups.length > 0 || profile.skills.length > 0) && (
+        <Section icon={<Wrench className={iconClass} aria-hidden />} title="Compétences techniques">
+          {groups.length > 0 ? (
+            <div className="space-y-2.5">
+              {groups.map((g) => (
+                <div key={g.category}>
+                  <p className="mb-1 text-xs uppercase tracking-wide text-slate-400">{g.category}</p>
+                  <Chips items={g.items} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Chips items={profile.skills} />
+          )}
+        </Section>
+      )}
+      {profile.softSkills && profile.softSkills.length > 0 && (
+        <Section icon={<Sparkles className={iconClass} aria-hidden />} title="Savoir-être">
+          <Chips items={profile.softSkills} tone="slate" />
+        </Section>
+      )}
+      {profile.experiences.length > 0 && (
+        <Section icon={<Briefcase className={iconClass} aria-hidden />} title="Expériences">
+          <ul className="space-y-3">
+            {profile.experiences.map((exp, i) => (
+              <li key={`${exp.title}-${exp.period}-${i}`} className="text-sm">
+                <p className="font-medium text-slate-100">
+                  {exp.title}
+                  <span className="font-normal text-slate-400">{[exp.company, exp.period].filter(Boolean).map((v) => ` · ${v}`).join("")}</span>
+                </p>
+                {exp.description && <p className="text-slate-400">{exp.description}</p>}
+                {otherThan(exp.achievements, exp.description).length > 0 && (
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5 text-slate-400">
+                    {otherThan(exp.achievements, exp.description).map((a) => (
+                      <li key={a}>{a}</li>
+                    ))}
+                  </ul>
+                )}
+                {exp.technologies && exp.technologies.length > 0 && <p className="mt-1 text-xs text-violet-200/80">{exp.technologies.join(" · ")}</p>}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {profile.projects.length > 0 && (
+        <Section icon={<FileText className={iconClass} aria-hidden />} title="Projets">
+          <ul className="space-y-3 text-sm">
+            {profile.projects.map((project, i) => (
+              <li key={`${project.name}-${i}`}>
+                <p className="font-medium text-slate-100">
+                  {project.name}
+                  {project.period && <span className="font-normal text-slate-400"> · {project.period}</span>}
+                </p>
+                {project.description && <p className="text-slate-400">{project.description}</p>}
+                {otherThan(project.achievements, project.description).length > 0 && (
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5 text-slate-400">
+                    {otherThan(project.achievements, project.description).map((a) => (
+                      <li key={a}>{a}</li>
+                    ))}
+                  </ul>
+                )}
+                {project.technologies.length > 0 && <p className="mt-1 text-xs text-violet-200/80">{project.technologies.join(" · ")}</p>}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
       <div className="grid gap-5 sm:grid-cols-2">
-        <section>
-          <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-white">
-            <GraduationCap className="size-4 text-violet-300" aria-hidden /> Formations
-          </h4>
-          <ul className="space-y-1.5 text-sm">
-            {profile.education.map((edu) => (
-              <li key={edu.degree + edu.period} className="text-slate-300">
-                {edu.degree} <span className="text-slate-400">· {edu.institution} · {edu.period}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section>
-          <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-white">
-            <FileText className="size-4 text-violet-300" aria-hidden /> Projets
-          </h4>
-          <ul className="space-y-1.5 text-sm">
-            {profile.projects.map((project) => (
-              <li key={project.name} className="text-slate-300">
-                {project.name} <span className="text-slate-400">· {project.technologies.join(", ")}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        {profile.education.length > 0 && (
+          <Section icon={<GraduationCap className={iconClass} aria-hidden />} title="Formations">
+            <ul className="space-y-1.5 text-sm">
+              {profile.education.map((edu, i) => (
+                <li key={`${edu.degree}-${edu.period}-${i}`} className="text-slate-300">
+                  {edu.degree}
+                  <span className="text-slate-400">{[edu.institution, edu.period].filter(Boolean).map((v) => ` · ${v}`).join("")}</span>
+                  {edu.details && <span className="block text-xs text-slate-500">{edu.details}</span>}
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+        {profile.languages && profile.languages.length > 0 && (
+          <Section icon={<Languages className={iconClass} aria-hidden />} title="Langues">
+            <ul className="space-y-1 text-sm text-slate-300">
+              {profile.languages.map((l) => (
+                <li key={l.language}>
+                  {l.language}
+                  {l.level && <span className="text-slate-400"> · {l.level}</span>}
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+        {profile.certifications && profile.certifications.length > 0 && (
+          <Section icon={<Award className={iconClass} aria-hidden />} title="Certifications">
+            <ul className="space-y-1 text-sm text-slate-300">
+              {profile.certifications.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </Section>
+        )}
+        {profile.interests && profile.interests.length > 0 && (
+          <Section icon={<Heart className={iconClass} aria-hidden />} title="Centres d'intérêt">
+            <Chips items={profile.interests} tone="slate" />
+          </Section>
+        )}
       </div>
+      {method && <p className="text-xs text-slate-500">Extraction : {METHOD_LABELS[method] ?? method}. Vérifiez les informations : elles servent à personnaliser vos questions.</p>}
     </div>
   );
 }
@@ -175,9 +313,22 @@ export function CvCard({
               Réessayer
             </Button>
           )}
+          {cv.status === "READY" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<RotateCcw className="size-4" />}
+              onClick={() => onRetry(cv)}
+              disabled={busy}
+              title="Relancer l'extraction avec la version actuelle de l'analyse"
+            >
+              Réanalyser
+            </Button>
+          )}
           <Button variant="ghost" size="sm" aria-label={`Supprimer ${cv.originalFilename}`} icon={<Trash2 className="size-4 text-rose-300" />} onClick={() => onDelete(cv)} disabled={busy} />
         </div>
       </div>
+      {cv.status === "ANALYZING" && <CvAnalysisProgress step={cv.analysisStep} />}
       {cv.status === "FAILED" && cv.errorMessage && (
         <Alert tone="danger" className="mt-3">
           {cv.errorMessage}
@@ -185,7 +336,7 @@ export function CvCard({
       )}
       {open && cv.profile && (
         <div className="mt-4">
-          <CvProfileView profile={cv.profile} />
+          <CvProfileView profile={cv.profile} method={cv.extractionMethod} />
         </div>
       )}
     </li>

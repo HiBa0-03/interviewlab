@@ -27,6 +27,7 @@ import java.util.stream.Collectors;
 public class SimulationService {
 
     private static final int MAX_PAGE_SIZE = 50;
+    private static final int HISTORY_SIZE = 5;
 
     private final SimulationRepository simulationRepository;
     private final AnswerRepository answerRepository;
@@ -109,7 +110,12 @@ public class SimulationService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QUESTION_NOT_FOUND",
                         "Question introuvable."));
 
-        String content = request.content().strip();
+        boolean skipped = request.isSkipped();
+        String content = request.content() == null ? "" : request.content().strip();
+        if (!skipped && content.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR",
+                    "Les données envoyées sont invalides.", Map.of("content", "Votre réponse est vide."));
+        }
         if (content.length() > settings.maxAnswerLength()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR",
                     "Les données envoyées sont invalides.",
@@ -119,7 +125,9 @@ public class SimulationService {
             throw new ApiException(HttpStatus.CONFLICT, "ALREADY_ANSWERED",
                     "Cette question a déjà reçu une réponse.");
         }
-        answerRepository.saveAndFlush(new Answer(question, request.mode(), content));
+        Answer answer = new Answer(question, request.mode(), skipped ? "" : content, skipped);
+        answerRepository.saveAndFlush(answer);
+        UUID answerId = answer.getId();
 
         Set<UUID> answered = answeredQuestionIds(simulationId);
         Integer next = sim.getQuestions().stream()
@@ -130,6 +138,10 @@ public class SimulationService {
         if (next == null) {
             sim.finishAnswering();
             dispatcher.dispatch(() -> worker.evaluate(simulationId));
+        } else {
+            // Évaluation au fil de l'eau : pendant que le candidat répond à la question suivante,
+            // la réponse précédente est déjà évaluée. Le rapport final est ainsi prêt beaucoup plus vite.
+            dispatcher.dispatch(() -> worker.evaluateAnswerEarly(simulationId, answerId));
         }
         return new AnswerResultResponse(next, sim.getStatus());
     }
@@ -167,23 +179,84 @@ public class SimulationService {
 
         List<ReportResponse.QuestionEvaluation> evaluations = evaluationRepository.findBySimulationId(sim.getId())
                 .stream()
-                .map(e -> new ReportResponse.QuestionEvaluation(
-                        e.getAnswer().getQuestion().getId(),
-                        e.getAnswer().getQuestion().getOrderNumber(),
-                        e.getAnswer().getQuestion().getQuestionText(),
-                        e.getAnswer().getContent(),
-                        e.getAnswer().getMode(),
-                        new ReportResponse.CriteriaScores(e.getScoreRelevance(), e.getScoreAccuracy(),
-                                e.getScoreCompleteness(), e.getScoreClarity()),
-                        e.getScoreGlobal(),
-                        e.getFeedback()))
+                .map(this::toQuestionEvaluation)
+                .toList();
+
+        Map<?, ?> d = readMap(report.getDetails());
+        List<ReportResponse.HistoryEntry> history = reportRepository
+                .findRecentByUserId(userId, PageRequest.of(0, HISTORY_SIZE + 1)).stream()
+                .filter(r -> !r.getSimulation().getId().equals(sim.getId()))
+                .filter(r -> r.getGeneratedAt() == null || report.getGeneratedAt() == null
+                        || !r.getGeneratedAt().isAfter(report.getGeneratedAt()))
+                .limit(HISTORY_SIZE)
+                .map(r -> new ReportResponse.HistoryEntry(r.getSimulation().getId(),
+                        r.getSimulation().getInterviewType(), r.getSimulation().getTargetPosition(),
+                        r.getGeneratedAt(), r.getGlobalScore(),
+                        json.read(r.getCriteriaScores(), ReportResponse.CriteriaScores.class)))
                 .toList();
 
         return new ReportResponse(sim.getId(), report.getGlobalScore(),
                 json.read(report.getCriteriaScores(), ReportResponse.CriteriaScores.class),
                 json.readStringList(report.getStrengths()),
                 json.readStringList(report.getImprovements()),
-                report.getSummary(), report.getGeneratedAt(), evaluations);
+                report.getSummary(), report.getGeneratedAt(), evaluations,
+                sim.getInterviewType(), sim.getTargetPosition(),
+                d.get("level") instanceof String level ? level : Scoring.level(report.getGlobalScore()),
+                decimal(d.get("technicalScore")), decimal(d.get("behavioralScore")),
+                decimal(d.get("communicationScore")),
+                text(d.get("technicalAssessment")), text(d.get("behavioralAssessment")),
+                text(d.get("communicationAssessment")),
+                strings(d.get("recommendations")),
+                d.get("skippedQuestions") instanceof Number n ? n.intValue() : null,
+                d.get("voiceAnswers") instanceof Number n ? n.intValue() : null,
+                history);
+    }
+
+    private ReportResponse.QuestionEvaluation toQuestionEvaluation(Evaluation e) {
+        Answer a = e.getAnswer();
+        Question q = a.getQuestion();
+        Map<?, ?> d = readMap(e.getDetails());
+        Map<String, String> justification = new java.util.LinkedHashMap<>();
+        if (d.get("justification") instanceof Map<?, ?> j) {
+            j.forEach((k, v) -> {
+                if (k instanceof String key && v instanceof String value && !value.isBlank()) {
+                    justification.put(key, value);
+                }
+            });
+        }
+        return new ReportResponse.QuestionEvaluation(
+                q.getId(), q.getOrderNumber(), q.getQuestionText(), a.getContent(), a.getMode(),
+                new ReportResponse.CriteriaScores(e.getScoreRelevance(), e.getScoreAccuracy(),
+                        e.getScoreCompleteness(), e.getScoreClarity()),
+                e.getScoreGlobal(), e.getFeedback(),
+                q.getCategory(), a.isSkipped(), text(d.get("answerQuality")),
+                json.readStringList(q.getExpectedPoints()),
+                justification.isEmpty() ? null : justification,
+                strings(d.get("coveredPoints")), strings(d.get("missingPoints")),
+                text(d.get("improvedAnswer")), text(d.get("advice")));
+    }
+
+    private Map<?, ?> readMap(String details) {
+        if (details == null || details.isBlank()) {
+            return Map.of();
+        }
+        Map<?, ?> map = json.read(details, Map.class);
+        return map == null ? Map.of() : map;
+    }
+
+    private static BigDecimal decimal(Object value) {
+        return value instanceof Number n ? Scoring.round(n.doubleValue()) : null;
+    }
+
+    private static String text(Object value) {
+        return value instanceof String s && !s.isBlank() ? s : null;
+    }
+
+    private static List<String> strings(Object value) {
+        if (!(value instanceof List<?> list)) {
+            return null;
+        }
+        return list.stream().filter(v -> v instanceof String s && !s.isBlank()).map(v -> (String) v).toList();
     }
 
     @Transactional
@@ -206,6 +279,11 @@ public class SimulationService {
                 .collect(Collectors.toSet());
     }
 
+    private Map<UUID, Answer> answersByQuestion(UUID simulationId) {
+        return answerRepository.findBySimulationId(simulationId).stream()
+                .collect(Collectors.toMap(a -> a.getQuestion().getId(), a -> a, (a, b) -> a));
+    }
+
     private static ApiException invalidState(String message) {
         return new ApiException(HttpStatus.CONFLICT, "INVALID_STATE", message);
     }
@@ -221,16 +299,23 @@ public class SimulationService {
     }
 
     private SimulationDetailResponse toDetail(Simulation sim) {
-        Set<UUID> answered = answeredQuestionIds(sim.getId());
+        Map<UUID, Answer> answers = answersByQuestion(sim.getId());
         BigDecimal globalScore = sim.getStatus() == SimulationStatus.COMPLETED
                 ? reportRepository.findBySimulationId(sim.getId()).map(Report::getGlobalScore).orElse(null)
                 : null;
         List<QuestionItem> questions = sim.getQuestions().stream()
-                .map(q -> new QuestionItem(q.getId(), q.getOrderNumber(), q.getQuestionText(),
-                        answered.contains(q.getId())))
+                .map(q -> {
+                    Answer a = answers.get(q.getId());
+                    return new QuestionItem(q.getId(), q.getOrderNumber(), q.getQuestionText(), a != null,
+                            q.getCategory(), a == null ? null : a.getContent(), a == null ? null : a.getMode(),
+                            a == null ? null : a.isSkipped());
+                })
                 .toList();
+        Integer evaluatedCount = sim.getStatus() == SimulationStatus.EVALUATING
+                ? evaluationRepository.findBySimulationId(sim.getId()).size() : null;
         return new SimulationDetailResponse(sim.getId(), cvIdOf(sim), sim.getInterviewType(),
                 sim.getTargetPosition(), sim.getQuestionCount(), sim.getStatus(), sim.getCreatedAt(),
-                globalScore, questions, sim.getErrorMessage(), sim.getStartedAt(), sim.getEndedAt());
+                globalScore, questions, sim.getErrorMessage(), sim.getStartedAt(), sim.getEndedAt(),
+                evaluatedCount);
     }
 }
