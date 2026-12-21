@@ -61,3 +61,8 @@ export function validateCvFile(file: File, maxSizeMb: number): string | null {
   if (file.size > maxSizeMb * 1024 * 1024) return `Le fichier dépasse la taille maximale de ${maxSizeMb} Mo.`;
   return null;
 }
+
+export async function hasPdfSignature(file: File): Promise<boolean> {
+  const header = await file.slice(0, 5).text();
+  return header === "%PDF-";
+}

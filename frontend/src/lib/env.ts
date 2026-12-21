@@ -10,3 +10,5 @@ export const API_MODE: "mock" | "real" = process.env.NEXT_PUBLIC_API_MODE === "m
 export const IS_MOCK = API_MODE === "mock";
 
 export const APP_NAME = "InterviewLab";
+
+export const MAX_PDF_SIZE_MB = 5;
