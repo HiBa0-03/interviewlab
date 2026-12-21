@@ -9,11 +9,12 @@ type AuthStatus = "loading" | "authenticated" | "anonymous";
 interface AuthContextValue {
   user: User | null;
   status: AuthStatus;
-  /** Vrai quand l'utilisateur vient de se déconnecter volontairement. */
+  /** Vrai quand l'utilisateur vient de se déconnecter ou de supprimer son compte volontairement. */
   signedOut: boolean;
-  register: (input: RegisterInput) => Promise<User>;
   login: (email: string, password: string) => Promise<User>;
+  register: (input: RegisterInput) => Promise<User>;
   logout: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -61,9 +62,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus("anonymous");
   }, []);
 
+  const deleteAccount = useCallback(async () => {
+    await authService.deleteAccount();
+    setSignedOut(true);
+    setUser(null);
+    setStatus("anonymous");
+  }, []);
+
   const value = useMemo(
-    () => ({ user, status, signedOut, login, register, logout }),
-    [user, status, signedOut, login, register, logout],
+    () => ({ user, status, signedOut, login, register, logout, deleteAccount }),
+    [user, status, signedOut, login, register, logout, deleteAccount],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

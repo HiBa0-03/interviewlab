@@ -1,4 +1,4 @@
-import type { RegisterInput } from "@/types";
+import type { CreateSimulationInput, RegisterInput } from "@/types";
 
 export type FieldErrors<K extends string = string> = Partial<Record<K, string>>;
 
@@ -35,6 +35,24 @@ export function validateLogin(input: { email: string; password: string }): Field
   return errors;
 }
 
+export function validateSimulationConfig(
+  input: Partial<CreateSimulationInput>,
+): FieldErrors<keyof CreateSimulationInput> {
+  const errors: FieldErrors<keyof CreateSimulationInput> = {};
+  if (!input.cvId) errors.cvId = "Choisissez un CV prêt à l'emploi.";
+  if (!input.interviewType) errors.interviewType = "Choisissez un type d'entretien.";
+  const position = (input.targetPosition ?? "").trim();
+  if (!position) errors.targetPosition = "Le poste visé est obligatoire.";
+  else if (position.length > 150) errors.targetPosition = "Le poste visé ne doit pas dépasser 150 caractères.";
+  return errors;
+}
+
+export function validateAnswerText(text: string, maxLength: number): string | null {
+  if (!text.trim()) return "Votre réponse est vide.";
+  if (text.length > maxLength) return `La réponse ne doit pas dépasser ${maxLength} caractères.`;
+  return null;
+}
+
 /** Contrôle d'un fichier de CV avant envoi (le backend refait ces contrôles). */
 export function validateCvFile(file: File, maxSizeMb: number): string | null {
   const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
@@ -42,10 +60,4 @@ export function validateCvFile(file: File, maxSizeMb: number): string | null {
   if (file.size === 0) return "Ce fichier est vide.";
   if (file.size > maxSizeMb * 1024 * 1024) return `Le fichier dépasse la taille maximale de ${maxSizeMb} Mo.`;
   return null;
-}
-
-/** Vérifie que le contenu commence bien par la signature d'un PDF (« %PDF-»), pas seulement l'extension. */
-export async function hasPdfSignature(file: File): Promise<boolean> {
-  const head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
-  return String.fromCharCode(...head) === "%PDF-";
 }

@@ -21,21 +21,21 @@ export function AuthGuard({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (status !== "anonymous") return;
-    // Déconnexion volontaire : retour à la connexion. Session absente ou expirée : connexion, puis retour sur la page demandée.
-    router.replace(signedOut ? "/login" : `/login?next=${encodeURIComponent(pathname)}`);
+    // Déconnexion volontaire : retour à l'accueil. Session absente ou expirée : page de connexion.
+    router.replace(signedOut ? "/" : `/login?next=${encodeURIComponent(pathname)}`);
   }, [status, signedOut, router, pathname]);
 
   if (status !== "authenticated") return <FullScreenLoader label="Vérification de la session…" />;
   return <>{children}</>;
 }
 
-/** Pour /login et /register : un utilisateur déjà connecté est renvoyé vers la page d'accueil. */
+/** Pour /login et /register : un utilisateur déjà connecté est renvoyé vers son tableau de bord. */
 export function GuestGuard({ children }: { children: ReactNode }) {
   const { status } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
-    if (status === "authenticated") router.replace("/home");
+    if (status === "authenticated") router.replace("/dashboard");
   }, [status, router]);
 
   if (status === "authenticated") return <FullScreenLoader label="Redirection…" />;

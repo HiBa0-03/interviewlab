@@ -3,17 +3,19 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { LogIn } from "lucide-react";
+import { LogIn, Wand2 } from "lucide-react";
 import { Alert } from "@/components/ui/Feedback";
 import { Button } from "@/components/ui/Button";
 import { PasswordField, TextField } from "@/components/ui/Fields";
 import { useAuth } from "@/hooks/useAuth";
 import { getErrorMessage } from "@/lib/api/errors";
+import { IS_MOCK } from "@/lib/env";
 import { validateLogin, type FieldErrors } from "@/lib/validation";
+import { DEMO_EMAIL, DEMO_PASSWORD } from "@/services/mock/store";
 
 /** N'autorise que les chemins internes (évite une redirection vers un site externe). */
 function safeNext(next: string | null): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/home";
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
 }
 
 export function LoginForm() {
@@ -72,6 +74,24 @@ export function LoginForm() {
       <Button type="submit" size="lg" className="w-full" loading={submitting} icon={<LogIn className="size-4.5" />}>
         Se connecter
       </Button>
+
+      {IS_MOCK && (
+        <div className="rounded-xl border border-violet-400/20 bg-violet-500/5 p-3.5 text-sm">
+          <p className="font-medium text-violet-200">Compte de démonstration</p>
+          <p className="mt-1 text-slate-400">
+            <span className="font-mono text-xs text-slate-300">{DEMO_EMAIL}</span> · <span className="font-mono text-xs text-slate-300">{DEMO_PASSWORD}</span>
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-3"
+            icon={<Wand2 className="size-4" />}
+            onClick={() => setValues({ email: DEMO_EMAIL, password: DEMO_PASSWORD })}
+          >
+            Remplir automatiquement
+          </Button>
+        </div>
+      )}
 
       <p className="text-center text-sm text-slate-400">
         Pas encore de compte ?{" "}

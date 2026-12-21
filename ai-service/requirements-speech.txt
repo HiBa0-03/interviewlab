@@ -1,0 +1,5 @@
+# Transcription vocale (option du cahier des charges). Le modèle Whisper est téléchargé au premier usage.
+faster-whisper==1.2.1
+# faster-whisper 1.2.1 appelle av.open(..., metadata_errors=...) : cet argument a été retiré des versions
+# récentes de PyAV (ex. 19.x), ce qui faisait échouer TOUTES les transcriptions. Version figée et vérifiée.
+av==15.1.0

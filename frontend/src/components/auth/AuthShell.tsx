@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Brain, Mic, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/layout/Logo";
+import { DemoBanner } from "@/components/layout/DemoBanner";
 
 const POINTS = [
   { icon: Brain, text: "Des questions adaptées à votre CV et au poste visé" },
@@ -12,6 +13,7 @@ const POINTS = [
 export function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer: ReactNode }) {
   return (
     <div className="min-h-dvh">
+      <DemoBanner />
       <div className="grid min-h-dvh lg:grid-cols-[1fr_1.05fr]">
         <aside className="relative hidden overflow-hidden border-r border-white/10 lg:block">
           <div className="bg-grid absolute inset-0" aria-hidden />
