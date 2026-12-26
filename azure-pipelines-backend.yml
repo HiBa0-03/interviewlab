@@ -6,12 +6,15 @@ trigger:
   paths:
     include:
       - backend/**
+      - database/schema.sql
       - azure-pipelines-backend.yml
 
 pool:
   vmImage: 'ubuntu-latest'
 
 steps:
+  - checkout: self
+
   - task: JavaToolInstaller@0
     displayName: 'Install Java 21'
     inputs:
@@ -20,14 +23,45 @@ steps:
       jdkSourceOption: 'PreInstalled'
 
   - script: |
-      java -version
-      mvn -version
-    displayName: 'Check Java and Maven'
+      docker run -d \
+        --name interviewlab-postgres \
+        -e POSTGRES_DB=interviewlab \
+        -e POSTGRES_USER=interviewlab \
+        -e POSTGRES_PASSWORD=ci_password \
+        -p 5432:5432 \
+        postgres:16
+
+      for i in {1..30}; do
+        if docker exec interviewlab-postgres \
+          pg_isready -U interviewlab -d interviewlab; then
+          echo "PostgreSQL is ready"
+          exit 0
+        fi
+        sleep 2
+      done
+
+      echo "PostgreSQL failed to start"
+      docker logs interviewlab-postgres
+      exit 1
+    displayName: 'Start PostgreSQL'
 
   - script: |
-      mvn -B clean verify
+      docker exec -i interviewlab-postgres \
+        psql -v ON_ERROR_STOP=1 \
+        -U interviewlab -d interviewlab < database/schema.sql
+    displayName: 'Initialize database schema'
+
+  - script: |
+      chmod +x ./mvnw
+      ./mvnw -B clean verify
     workingDirectory: backend
-    displayName: 'Build and test Spring Boot Backend'
+    displayName: 'Build and test backend'
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      POSTGRES_DB: interviewlab
+      POSTGRES_USER: interviewlab
+      POSTGRES_PASSWORD: ci_password
 
   - task: PublishPipelineArtifact@1
     displayName: 'Publish Backend Artifact'
