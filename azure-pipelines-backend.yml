@@ -1,0 +1,37 @@
+
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - backend/**
+      - azure-pipelines-backend.yml
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+steps:
+  - task: JavaToolInstaller@0
+    displayName: 'Install Java 21'
+    inputs:
+      versionSpec: '21'
+      jdkArchitectureOption: 'x64'
+      jdkSourceOption: 'PreInstalled'
+
+  - script: |
+      java -version
+      mvn -version
+    displayName: 'Check Java and Maven'
+
+  - script: |
+      mvn -B clean verify
+    workingDirectory: backend
+    displayName: 'Build and test Spring Boot Backend'
+
+  - task: PublishPipelineArtifact@1
+    displayName: 'Publish Backend Artifact'
+    inputs:
+      targetPath: 'backend/target'
+      artifact: 'backend-build'
+      publishLocation: 'pipeline'

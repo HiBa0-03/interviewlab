@@ -5,8 +5,7 @@ trigger:
   paths:
     include:
       - frontend/**
-      - azure-pipelines-frontend.yml
-
+      - azure-pipelines.yml
 pool:
   vmImage: ubuntu-latest
 
