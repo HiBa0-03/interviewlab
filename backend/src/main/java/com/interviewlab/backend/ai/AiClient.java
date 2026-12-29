@@ -5,6 +5,7 @@ import com.interviewlab.backend.config.AppProperties;
 import com.interviewlab.backend.cv.dto.CvProfile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -32,7 +33,8 @@ public class AiClient {
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
 
-    public AiClient(AppProperties properties, ObjectMapper objectMapper) {
+    public AiClient(AppProperties properties, ObjectMapper objectMapper,
+                    @Value("${AI_SERVICE_API_KEY:}") String apiKey) {
         this.objectMapper = objectMapper;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(properties.ai().connectTimeout());
@@ -40,6 +42,8 @@ public class AiClient {
         this.restClient = RestClient.builder()
                 .baseUrl(properties.ai().baseUrl())
                 .requestFactory(factory)
+                // Clé secrète partagée avec le Service IA (variable d'environnement, jamais dans le code)
+                .defaultHeader("X-API-Key", apiKey.strip())
                 .build();
     }
 
